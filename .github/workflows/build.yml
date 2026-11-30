@@ -2,7 +2,7 @@ name: APK yig'ish
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'ccr-**' ]
   workflow_dispatch:
 
 permissions:
@@ -103,21 +103,23 @@ jobs:
           name: SoglomHayot-apk
           path: SoglomHayot.apk
 
-      - name: APK ni "apk" shoxobchasiga joylash (doimiy yuklab olish havolasi)
+      - name: APK ni "apk" (asosiy) yoki "apk-test" (sinov) shoxobchasiga joylash
         run: |
+          BR=apk; [ "${{ github.ref_name }}" = main ] || [ "${{ github.ref_name }}" = master ] || BR=apk-test
           mkdir out && cp SoglomHayot.apk out/
           cp app/src/main/assets/ai/labels.txt out/ 2>/dev/null || true
           for f in /tmp/m/log*.txt; do [ -f "$f" ] && tail -c 20000 "$f" > "out/model_$(basename $f)"; done; true
           git -C out status >/dev/null 2>&1 || true
           cd out
-          git init -q -b apk
+          git init -q -b "$BR"
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -q -m "APK ${{ github.run_number }} (${{ github.sha }})"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$BR"
 
       - name: Yuklab olish sahifasiga joylash (Releases)
+        if: github.ref_name == 'main' || github.ref_name == 'master'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

@@ -241,6 +241,31 @@ label{display:block;font-size:13.5px;color:var(--muted);margin:12px 0 5px;font-w
 .nav button i{font-style:normal;font-size:21px;filter:grayscale(1);opacity:.55;transition:all .25s}
 .nav button.on{color:var(--pri);font-weight:800;background:#ECFDF5}
 .nav button.on i{filter:none;opacity:1;transform:translateY(-2px) scale(1.15)}
+/* Bugun: mumkin / mumkin emas */
+.today{border:2px solid #A7F3D0}
+.dtips li{background:#F8FAFC;font-size:14px}
+.dtips li:before{content:"i";background:linear-gradient(135deg,#FBBF24,#F59E0B);font-style:italic}
+.pw h2,.lockedPage h2{justify-content:center}
+.lhead{font-weight:800;font-size:14px;margin:12px 0 6px}
+.lhead.l-good{color:#047857}.lhead.l-mid{color:#B45309}.lhead.l-bad{color:#BE123C}
+.lchips{display:flex;flex-wrap:wrap;gap:6px}
+.lchip{border:0;border-radius:18px;padding:6px 11px;font:inherit;font-size:13.5px;font-weight:600}
+.lchip.l-good{background:#DCFCE7;color:#065F46}.lchip.l-mid{background:#FEF3C7;color:#92400E}.lchip.l-bad{background:#FFE4E6;color:#9F1239;text-decoration:line-through;text-decoration-color:rgba(159,18,57,.35)}
+.btn.wide{width:100%;margin-top:12px}
+.today.locked .dtips{margin-bottom:6px}
+.lockrow{background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#78350F;border-radius:14px;padding:11px 13px;font-weight:700;font-size:14px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.dot.l-good{background:#10B981}.dot.l-mid{background:#F59E0B}.dot.l-bad{background:#F43F5E}
+.lightTag{display:inline-block;margin:0 0 4px;padding:4px 11px;border-radius:14px;font-size:13px;font-weight:700}
+.lightTag.l-good{background:#DCFCE7;color:#065F46}.lightTag.l-mid{background:#FEF3C7;color:#92400E}.lightTag.l-bad{background:#FFE4E6;color:#9F1239}
+/* Premium */
+.pw{text-align:center}.pw .tips{text-align:left}
+.pwlogo{font-size:44px;width:76px;height:76px;margin:4px auto 6px;border-radius:24px;background:linear-gradient(135deg,#FDE68A,#F59E0B);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(245,158,11,.35)}
+.price{font-size:17px;margin:14px 0 2px;text-align:center}.price b{font-size:30px;font-weight:800;color:var(--pri)}
+.testnote{background:#EFF6FF;color:#1E40AF;border-radius:12px;padding:9px 12px;font-size:13px;text-align:left}
+.prem{border:2px solid #FDE68A;background:linear-gradient(180deg,#FFFBEB,#fff)}
+.prem details .btn{margin:8px 8px 0 0}
+.hint.warn{color:var(--warn);font-weight:600}
 /* Modal, toast */
 #modal{position:fixed;inset:0;background:rgba(6,30,25,.5);display:flex;align-items:flex-end;z-index:10;opacity:0;pointer-events:none;transition:opacity .25s}
 #modal.show{opacity:1;pointer-events:auto}

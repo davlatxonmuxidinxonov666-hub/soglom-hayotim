@@ -113,6 +113,7 @@ function render(animate) {
   document.querySelectorAll('.nav button').forEach(b => { b.querySelector('span').textContent = t('tab_' + b.dataset.tab); });
   const v = $('#view');
   if (!profile) v.innerHTML = store.get('intro', false) ? renderProfile() : renderIntro();
+  else if (tab === 'plan' && !isPremium()) v.innerHTML = renderLocked();
   else v.innerHTML = { home: renderHome, food: renderFood, activity: renderActivity, plan: renderPlan, profile: renderProfile }[tab]();
   if (profile && tab === 'food') { renderParsed(); renderFoodList(); }
   v.classList.remove('anim');
@@ -255,6 +256,7 @@ function renderHome() {
     ${bar(t('fat'), c.eaten.f, c.n.fat, 'linear-gradient(90deg,#FCD34D,#F59E0B)', '🧈')}
     ${bar(t('carb'), c.eaten.c, c.n.carb, 'linear-gradient(90deg,#C4B5FD,#7C3AED)', '🍞')}
   </div>
+  ${todayCard(c, true)}
   <div class="card">${meals}</div>
   <button class="btn primary big pulse" onclick="openAdd()">＋ ${t('addFood')}</button>
   <p class="disc">${t('approx')}</p>`;
@@ -376,7 +378,7 @@ function aiFood(label) {
   }
   return null;
 }
-function aiPhoto(camera) { if (camera) AND.takePhoto(); else AND.pickPhoto(); }
+function aiPhoto(camera) { if (!premiumGate()) return; if (camera) AND.takePhoto(); else AND.pickPhoto(); }
 window.onAiResult = function (state, res, thumb) {
   const list = res && res.found ? res.found : (Array.isArray(res) ? res : []);
   const guessRaw = res && res.guesses ? res.guesses : [];
@@ -663,7 +665,7 @@ function renderFoodList() {
   const list = searchFoods(foodQuery, foodCat);
   el.innerHTML = list.slice(0, 80).map(f => {
     const pg = f.portions[f.def];
-    return `<div class="litem" onclick="openFood('${f.id}')"><i class="av c-${f.cat}">${CAT_ICON[f.cat]}</i><div><div class="fn">${esc(fname(f))}</div>
+    return `<div class="litem" onclick="openFood('${f.id}')"><i class="av c-${f.cat}">${CAT_ICON[f.cat]}</i><div><div class="fn"><i class="dot l-${foodLight(f)}"></i>${esc(fname(f))}</div>
       <div class="fs">1 ${unitName(f.def)} ≈ ${pg} ${t('gr')} · ${fmt(f.kcal)} ${t('kcal')}/100 ${t('gr')}</div></div>
       <div class="fk">${fmt(f.kcal * pg / 100)}<small>${t('kcal')}</small></div></div>`;
   }).join('') || `<p class="hint">${t('nothing')}</p>`;
@@ -688,6 +690,7 @@ function openFood(id) {
   mFood = { food: f, qty: 1, unit: f.def, meal: selMeal };
   const per = f.portions[f.def];
   openModal(`<div class="mhero"><i class="av big c-${f.cat}">${CAT_ICON[f.cat]}</i><h2>${esc(fname(f))}</h2></div>
+    <p class="lightTag l-${foodLight(f)}">${t('light_' + foodLight(f))}</p>
     <p class="hint">100 ${t('gr')}: ${fmt(f.kcal)} ${t('kcal')} · ${t('pfc', f.p, f.f, f.c)}</p>
     <div class="pctl wide"><input id="mq" type="number" inputmode="decimal" min="0" step="0.5" value="1" oninput="mUpd()">
     <select id="mu" onchange="mUnit(this.value)">${unitOptions(f, f.def)}</select></div>
@@ -836,6 +839,7 @@ function renderPlan() {
   });
   const goalTxt = { lose: t('paceLose'), slow: t('paceSlow'), keep: t('paceKeep'), gain: t('paceGain') }[n.goal];
   return `
+  ${todayCard(dayCalc(todayStr()), false)}
   <div class="card">
     <h2>🎯 ${t('yourNorm')}</h2>
     <div class="big">${num(n.target)} <small>${t('kcalDay')}</small></div>
@@ -874,6 +878,82 @@ function addPlanMeal(m) {
   curDate = save0; save(); celebrate(sum);
 }
 
+
+// ---------- Bugun: nima mumkin / nima mumkin emas ----------
+function todayCard(c, compact) {
+  const d = todayStr();
+  if (compact && curDate !== d) return '';
+  const x = day(d);
+  const eatenFoods = x.food.map(i => FOODS[i.id]).filter(Boolean);
+  const tips = dayTips(c.n, c.eaten, c.active, eatenFoods);
+  const tipHtml = `<ul class="tips dtips">${tips.map(([k, ...a]) => `<li>${t(k, ...a.map(fmt))}</li>`).join('')}</ul>`;
+  if (compact && !isPremium()) {
+    return `<div class="card today locked" onclick="openPaywall()"><h3>✅ ${t('todayTitle')}</h3>${tipHtml}
+      <div class="lockrow">🔒 ${t('todayLocked')}</div></div>`;
+  }
+  const L = dailyLists(d, profile.goal);
+  const list = (arr, cls) => `<div class="lchips">${arr.slice(0, compact ? 4 : 99).map(f => `<button class="lchip l-${cls}" onclick="openFood('${f.id}')">${CAT_ICON[f.cat]} ${esc(fname(f))}</button>`).join('')}</div>`;
+  return `<div class="card today"><h3>✅ ${t('todayTitle')}</h3>
+    ${tipHtml}
+    <div class="lhead l-good">🟢 ${t('light_good')}</div>${list(L.good, 'good')}
+    ${compact ? '' : `<div class="lhead l-mid">🟡 ${t('light_mid')}</div>${list(L.mid, 'mid')}`}
+    <div class="lhead l-bad">🔴 ${t('light_bad')}</div>${list(L.bad, 'bad')}
+    ${compact ? `<button class="btn ghost small wide" onclick="go('plan')">${t('todayMore')} ›</button>` : `<p class="hint">${t('todayHint')}</p>`}
+  </div>`;
+}
+
+// ---------- Obuna (Premium) ----------
+// Sinov versiyasi: to'lov hozircha taqlid qilinadi. Play Market versiyasida Android.buySubscription()
+// (Google Play Billing) chaqiriladi va natija window.onSubscription(true/false) orqali qaytadi.
+const PRICE = 10000, TRIAL_DAYS = 7, DAY_MS = 864e5;
+let sub = store.get('sub', null);
+if (!sub) { sub = { start: Date.now(), until: 0 }; store.set('sub', sub); }
+function nativeBilling() { try { return !!(AND && AND.billingAvailable && AND.billingAvailable()); } catch (e) { return false; } }
+function trialLeft() { return Math.max(0, Math.ceil((sub.start + TRIAL_DAYS * DAY_MS - Date.now()) / DAY_MS)); }
+function paid() { return sub.until > Date.now(); }
+function isPremium() { return paid() || trialLeft() > 0; }
+function premiumGate() { if (isPremium()) return true; openPaywall(); return false; }
+function priceTxt() { return fmt(PRICE) + ' ' + t('sum'); }
+function openPaywall() {
+  openModal(`<div class="pw"><div class="pwlogo">👑</div><h2>${t('pwTitle')}</h2>
+    <p class="hint">${trialLeft() ? t('pwTrial', trialLeft()) : t('pwEnded')}</p>
+    <ul class="tips">${t('pwList').split('|').map(x => `<li>${x}</li>`).join('')}</ul>
+    <div class="price"><b>${priceTxt()}</b> / ${t('month')}</div>
+    <p class="hint center">${t('pwFree')}</p>
+    <button class="btn primary big" onclick="buySub()">${t('pwBuy')}</button>
+    ${nativeBilling() ? '' : `<p class="testnote">🧪 ${t('pwTest')}</p>`}
+    <button class="btn link" onclick="closeModal()">${t('later')}</button></div>`);
+}
+function buySub() {
+  if (nativeBilling()) { AND.buySubscription(); return; }
+  activateSub(30);
+}
+function activateSub(days) {
+  sub.until = Math.max(Date.now(), sub.until) + days * DAY_MS; store.set('sub', sub);
+  closeModal(); toast(t('subOk')); render();
+}
+window.onSubscription = function (ok, untilMs) {
+  if (ok) { sub.until = untilMs || Date.now() + 30 * DAY_MS; store.set('sub', sub); closeModal(); toast(t('subOk')); }
+  else { sub.until = 0; store.set('sub', sub); }
+  render();
+};
+function premiumCard() {
+  const st = paid() ? `<p class="hint ok">✓ ${t('subActive', dateLabel(dstr(new Date(sub.until))))}</p>`
+    : trialLeft() ? `<p class="hint">${t('pwTrial', trialLeft())}</p>` : `<p class="hint warn">${t('pwEnded')}</p>`;
+  return `<div class="card prem"><h3>👑 ${t('premium')} · ${priceTxt()}/${t('month')}</h3>${st}
+    ${paid() ? '' : `<button class="btn primary" onclick="openPaywall()">${t('pwBuy')}</button>`}
+    ${nativeBilling() ? '' : `<details class="faq"><summary>🧪 ${t('testTools')}</summary>
+      <button class="btn ghost small" onclick="sub.start=Date.now()-8*DAY_MS;sub.until=0;store.set('sub',sub);render()">${t('testEndTrial')}</button>
+      <button class="btn ghost small" onclick="sub.start=Date.now();sub.until=0;store.set('sub',sub);render()">${t('testResetTrial')}</button></details>`}
+  </div>`;
+}
+function renderLocked() {
+  return `<div class="card center lockedPage"><div class="pwlogo">🔒</div><h2>${t('pwTitle')}</h2>
+    <p class="hint">${t('lockedText')}</p>
+    <div class="price"><b>${priceTxt()}</b> / ${t('month')}</div>
+    <button class="btn primary big" onclick="openPaywall()">${t('pwBuy')}</button></div>`;
+}
+
 // ---------- Profil ----------
 function renderProfile() {
   const p = profile || { sex: 'm', age: '', height: '', weight: '', job: 'sit', goal: 'keep' };
@@ -883,6 +963,7 @@ function renderProfile() {
   if (profile) {
     const wl = weights.slice(-30);
     extra = `
+    ${premiumCard()}
     <div class="card"><h3>⚖️ ${t('weightLog')}</h3>
       <div class="inrow"><input id="wkg" class="inp" type="number" inputmode="decimal" placeholder="${t('kg')}" value="${profile.weight}"><button class="btn small" onclick="addWeight()">+</button></div>
       ${wl.length > 1 ? weightChart(wl) : `<p class="hint">${t('weightHint')}</p>`}

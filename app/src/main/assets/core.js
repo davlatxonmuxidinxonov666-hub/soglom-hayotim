@@ -410,7 +410,52 @@ function makePlan(target, seed) {
   return { meals, total: sum };
 }
 
+// ---------- Svetofor: mumkin / me'yorida / mumkin emas ----------
+const AVOID_IDS = ['kola', 'energetik', 'pivo', 'aroq', 'konyak', 'vino', 'shampan', 'kokteyl', 'sharbat', 'kompot', 'muzli_choy', 'shakar', 'mayonez', 'kolbasa', 'sosiska'];
+function foodLight(f) {
+  if (!f || f.custom) return 'mid';
+  if (f.id === 'sushi') return 'mid';
+  if (AVOID_IDS.includes(f.id) || f.cat === 'fast' || f.cat === 'sweet') return 'bad';
+  if (f.cat === 'salad' && f.f > 8) return 'mid';
+  if (f.healthy) return 'good';
+  if (f.cat === 'drink' && f.kcal < 5) return 'good';
+  if (f.f > 20 || f.kcal > 350) return 'mid';
+  if (f.cat === 'fruit' || f.cat === 'salad') return 'good';
+  return 'mid';
+}
+
+// Kunga xos ro'yxat: har kuni boshqa taomlar (sana bo'yicha), maqsadga qarab soni o'zgaradi.
+function dailyLists(dateStr, goal) {
+  let s = dateStr.split('-').reduce((a, x) => a * 31 + +x, 7) % 233280;
+  const rnd = n => { s = (s * 9301 + 49297) % 233280; return Math.floor(s / 233280 * n); };
+  const pick = (arr, n) => { const a = arr.slice(), out = []; while (a.length && out.length < n) out.push(a.splice(rnd(a.length), 1)[0]); return out; };
+  const by = l => FOOD_LIST.filter(f => !f.custom && foodLight(f) === l && f.id !== 'suv');
+  const good = by('good'), mid = by('mid'), bad = by('bad');
+  const lose = goal === 'lose' || goal === 'slow';
+  // Oqsilli taomdan albatta bittasi bo'lsin
+  const prot = good.filter(f => f.p >= 12);
+  const g = pick(prot, 2).concat(pick(good.filter(f => f.p < 12), 6));
+  return { good: g, mid: pick(mid, lose ? 4 : 6), bad: pick(bad, lose ? 8 : 6) };
+}
+
+// Bugun yeganlarga qarab maslahatlar (i18n kalitlari va parametrlar)
+function dayTips(n, eaten, burned, foods) {
+  const tips = [];
+  const left = n.target + burned - eaten.kcal;
+  const badCnt = foods.filter(x => foodLight(x) === 'bad').length;
+  if (!foods.length) tips.push(['tipStart']);
+  if (left < 0) tips.push(['tipOver', Math.round(-left)]);
+  else if (foods.length && left < n.target * 0.2) tips.push(['tipLight', Math.round(left)]);
+  if (foods.length && eaten.p < n.prot * 0.5) tips.push(['tipProt', Math.round(n.prot - eaten.p)]);
+  if (eaten.f > n.fat) tips.push(['tipFat']);
+  if (eaten.c > n.carb) tips.push(['tipCarb']);
+  if (badCnt >= 2) tips.push(['tipBad', badCnt]);
+  if (foods.length && !foods.some(x => ['salad', 'fruit'].includes(x.cat))) tips.push(['tipVeg']);
+  if (foods.length && !tips.length) tips.push(['tipGood']);
+  return tips;
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { loadFoods, parseMeal, FOODS, gramsOf, nutr, norms, stepStats, workoutKcal, makePlan, tokenize,
+  module.exports = { loadFoods, parseMeal, FOODS, gramsOf, nutr, norms, stepStats, workoutKcal, makePlan, tokenize, foodLight, dailyLists, dayTips,
     setData: (d, p) => { global.FOOD_DATA = d; global.PLAN_TEMPLATES = p; } };
 }
